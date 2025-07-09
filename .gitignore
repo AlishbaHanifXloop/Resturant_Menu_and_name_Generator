@@ -1,0 +1,17 @@
+
+__pycache__/
+*.py[cod]
+*$py.class
+
+myenv/
+
+.ipynb_checkpoints/
+
+.vscode/
+
+.DS_Store
+
+*.gguf
+=
+.env
+*.env
