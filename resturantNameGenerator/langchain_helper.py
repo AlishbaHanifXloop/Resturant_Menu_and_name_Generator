@@ -1,45 +1,46 @@
 import os
-os.environ["OMP_NUM_THREADS"] = "1"
+from dotenv import load_dotenv
 
 from langchain.prompts import PromptTemplate
 from langchain.chains import LLMChain, SequentialChain
-from langchain_community.llms import LlamaCpp
+from langchain_google_genai import ChatGoogleGenerativeAI
 
-# ⚠️ No Streamlit imports here
+# Load API key
+load_dotenv()
+google_key = os.getenv("GEMINI_API_KEY")
 
-# Load model function
-def load_llm(model_path="/home/alishba/Desktop/langchain/Mistral-7B-Instruct-v0.3.Q2_K.gguf"):
-    llm = LlamaCpp(
-        model_path=model_path,
-        n_ctx=512,
+if not google_key:
+    raise ValueError("❌ GEMINI_API_KEY not found. Please add it in .env")
+
+def load_llm():
+    return ChatGoogleGenerativeAI(
+        model="gemini-1.5-flash",
+        google_api_key=google_key,
         temperature=0.6,
-        n_gpu_layers=0
     )
-    return llm
 
-# Generate restaurant name and menu items
-def generate_restaurant_name_and_items(llm, country):
-    # 1. Name Chain
+def generate_restaurant_name_and_items(llm, country: str):
+    # Restaurant Name
     prompt_template_name = PromptTemplate(
         input_variables=["country"],
-        template="[INST]I want to open a restaurant in {country}. Give me 1 name suggestion.[/INST]"
+        template="I want to open a restaurant in {country}. Give me 1 unique name suggestion."
     )
-    name_chain = LLMChain(prompt=prompt_template_name, llm=llm, output_key="resturant_name")
-    
-    # 2. Item Chain
+    name_chain = LLMChain(prompt=prompt_template_name, llm=llm, output_key="restaurant_name")
+
+    # Menu Items
     prompt_template_items = PromptTemplate(
-        input_variables=["resturant_name", "country"],
-        template="[INST]Suggest a comma-separated list of authentic menu items for a restaurant named '{resturant_name}' in {country}[/INST]"
+        input_variables=["restaurant_name", "country"],
+        template="List 5 authentic menu items for a restaurant named '{restaurant_name}' in {country}'. Only return a clean, comma-separated list of dish names. Do not include descriptions."
     )
+
     item_chain = LLMChain(prompt=prompt_template_items, llm=llm, output_key="menu_items")
-    
-    # 3. Sequential Chain
+
+    # Sequential Chain
     chain = SequentialChain(
         chains=[name_chain, item_chain],
         input_variables=["country"],
-        output_variables=["resturant_name", "menu_items"],
-        verbose=True
+        output_variables=["restaurant_name", "menu_items"],
+        verbose=True,
     )
-    
-    response = chain.invoke({"country": country})
-    return response
+
+    return chain.invoke({"country": country})
